@@ -1,0 +1,19 @@
+<Patch>
+  <!-- Upgraded meals retain their recipe's original product for target-count bills. -->
+  <Operation Class="PatchOperationAdd">
+    <success>Always</success>
+    <xpath>Defs/ThingDef[defName="MealFine" or defName="MealLavish" or defName="MealLavish_Meat" or defName="MealLavish_Veg" or defName="VCE_FineBake" or defName="VCE_LavishBake" or defName="VCE_FineGrill" or defName="VCE_LavishGrill"]/comps</xpath>
+    <value>
+      <li Class="VanillaCookingExpanded.CompProperties_MealUpgrade" />
+    </value>
+  </Operation>
+  <Operation Class="PatchOperationAdd">
+    <success>Always</success>
+    <xpath>Defs/ThingDef[(defName="MealFine" or defName="MealLavish" or defName="MealLavish_Meat" or defName="MealLavish_Veg" or defName="VCE_FineBake" or defName="VCE_LavishBake" or defName="VCE_FineGrill" or defName="VCE_LavishGrill") and not(comps)]</xpath>
+    <value>
+      <comps>
+        <li Class="VanillaCookingExpanded.CompProperties_MealUpgrade" />
+      </comps>
+    </value>
+  </Operation>
+</Patch>

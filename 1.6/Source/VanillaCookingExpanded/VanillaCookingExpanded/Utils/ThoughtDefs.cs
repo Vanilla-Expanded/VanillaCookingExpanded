@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using Verse;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -25,7 +26,11 @@ namespace VanillaCookingExpanded
         public static ThoughtDef VCE_ConsumedCannedGoods;
 
         public static List<ThoughtDef> AllThoughts =>
-            _thoughtDefs ?? (_thoughtDefs = new List<ThoughtDef>()
+            _thoughtDefs ?? (_thoughtDefs = CollectThoughts());
+
+        private static List<ThoughtDef> CollectThoughts()
+        {
+            var thoughts = new List<ThoughtDef>
             {
                 VCE_ConsumedSugar,
                 VCE_ConsumedChocolateSyrup,
@@ -38,6 +43,18 @@ namespace VanillaCookingExpanded
                 VCE_ConsumedDigestibleResurrectorNanites,
                 VCE_AteFriedGoods,
                 VCE_ConsumedCannedGoods,
-            });
+            };
+
+            // Condiments from optional mods use the same food-selection rule as built-in ones.
+            foreach (ThingDef ingredient in DefDatabase<ThingDef>.AllDefsListForReading)
+            {
+                ThoughtDef thought = ingredient.ingestible?.specialThoughtAsIngredient;
+                if (thought != null && ingredient.thingCategories?.Contains(InternalDefOf.VCE_Condiments) == true &&
+                    !thoughts.Contains(thought))
+                    thoughts.Add(thought);
+            }
+
+            return thoughts;
+        }
     }
 }
