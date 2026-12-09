@@ -1,118 +1,78 @@
-﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using UnityEngine;
-using Verse;
-using RimWorld;
-using System.Reflection;
-using System.Reflection.Emit;
 using HarmonyLib;
-
+using RimWorld;
+using Verse;
 
 namespace VanillaCookingExpanded
 {
-
-
-    [HarmonyPatch(typeof(GenRecipe))]
-    [HarmonyPatch("MakeRecipeProducts")]
-
+    [HarmonyPatch(typeof(GenRecipe), nameof(GenRecipe.MakeRecipeProducts))]
     public static class VanillaCookingExpanded_GenRecipe_MakeRecipeProducts_Patch
     {
-
         public static IEnumerable<Thing> Postfix(IEnumerable<Thing> values, RecipeDef recipeDef, Pawn worker)
         {
-            List<Thing> resultingList = values.ToList();
-            if (recipeDef.products != null)
+            List<Thing> products = values.ToList();
+            if (recipeDef.products == null || worker == null)
+                return products;
+
+            if (Rand.Chance(worker.GetStatValue(InternalDefOf.VCE_FoodImprovementChance)))
             {
-
-                if (Rand.Chance(worker.GetStatValue(InternalDefOf.VCE_FoodImprovementChance)))
+                for (int i = 0; i < products.Count; i++)
                 {
-
-                    foreach (Thing thing in resultingList)
-                    {
-                        if (StaticCollections.allowedMeals.Contains(thing.def))
-                        {
-
-                            if (thing.def == InternalDefOf.MealSimple)
-                            {
-                                thing.def = InternalDefOf.MealFine;
-                            }
-                            else
-                            if (thing.def == InternalDefOf.MealFine_Meat)
-                            {
-                                thing.def = InternalDefOf.MealLavish_Meat;
-                            }
-                            else
-                            if (thing.def == InternalDefOf.MealFine_Veg)
-                            {
-                                thing.def = InternalDefOf.MealLavish_Veg;
-                            }
-                            else
-                            if (thing.def == InternalDefOf.VCE_SimpleBake)
-                            {
-                                thing.def = InternalDefOf.VCE_FineBake;
-                            }
-                            else
-                            if (thing.def == InternalDefOf.VCE_FineBake)
-                            {
-                                thing.def = InternalDefOf.VCE_LavishBake;
-                            }
-                            else
-                            if (thing.def == InternalDefOf.VCE_SimpleGrill)
-                            {
-                                thing.def = InternalDefOf.VCE_FineGrill;
-                            }
-                            else
-                            if (thing.def == InternalDefOf.VCE_FineGrill)
-                            {
-                                thing.def = InternalDefOf.VCE_LavishGrill;
-                            }
-                            else thing.def = InternalDefOf.MealLavish;
-
-
-                        }
-
-                    }
+                    Thing product = products[i];
+                    if (StaticCollections.allowedMeals.Contains(product.def) &&
+                        StaticCollections.MealUpgrades.TryGetValue(product.def, out ThingDef upgradedDef))
+                        products[i] = Upgrade(product, upgradedDef);
                 }
-
-                if (Rand.Chance(worker.GetStatValue(InternalDefOf.VCEF_FoodCondimentChance)))
-                {
-
-                    foreach (Thing thing in resultingList)
-                    {
-                        if (thing.def.ingestible?.IsMeal == true)
-                        {
-                            CompIngredients comp = thing.TryGetComp<CompIngredients>();
-                            if (comp != null)
-                            {
-                                ThingDef condiment = DefDatabase<ThingDef>.AllDefsListForReading.Where(x => x.thingCategories?.Contains(InternalDefOf.VCE_Condiments) == true
-           && x != InternalDefOf.VCE_DigestibleResurrectorNanites).RandomElement();
-
-                                comp.ingredients.Add(condiment);
-                            }
-                        }
-
-                    }
-                }
-
             }
-            return resultingList;
 
+            if (Rand.Chance(worker.GetStatValue(InternalDefOf.VCEF_FoodCondimentChance)))
+            {
+                foreach (Thing product in products)
+                {
+                    if (product.def.ingestible?.IsMeal != true)
+                        continue;
 
+                    CompIngredients ingredients = product.TryGetComp<CompIngredients>();
+                    if (ingredients == null)
+                        continue;
 
+                    ThingDef condiment = DefDatabase<ThingDef>.AllDefsListForReading
+                        .Where(def => def.thingCategories?.Contains(InternalDefOf.VCE_Condiments) == true &&
+                            def != InternalDefOf.VCE_DigestibleResurrectorNanites)
+                        .RandomElement();
+                    ingredients.RegisterIngredient(condiment);
+                }
+            }
 
-
-
-
-
-
+            return products;
         }
 
+        private static Thing Upgrade(Thing original, ThingDef upgradedDef)
+        {
+            // ThingMaker initializes components from the destination def, including the grill's cold transform.
+            Thing upgraded = ThingMaker.MakeThing(upgradedDef);
+            upgraded.stackCount = original.stackCount;
+            upgraded.StyleDef = original.StyleDef;
+            upgraded.StyleSourcePrecept = original.StyleSourcePrecept;
+            upgraded.overrideGraphicIndex = original.overrideGraphicIndex;
+
+            CompIngredients originalIngredients = original.TryGetComp<CompIngredients>();
+            CompIngredients upgradedIngredients = upgraded.TryGetComp<CompIngredients>();
+            if (originalIngredients != null && upgradedIngredients != null)
+            {
+                foreach (ThingDef ingredient in originalIngredients.ingredients)
+                    upgradedIngredients.RegisterIngredient(ingredient);
+            }
+
+            // The recipe already rolled food poisoning. Carry the result over without rolling again.
+            CompFoodPoisonable poison = original.TryGetComp<CompFoodPoisonable>();
+            if (poison != null && poison.PoisonPercent > 0f)
+                upgraded.TryGetComp<CompFoodPoisonable>()?.SetPoisoned(poison.Cause);
+
+            upgraded.TryGetComp<CompMealUpgrade>().OriginalDef = original.def;
+            original.Destroy();
+            return upgraded;
+        }
     }
-
-
-
-
-
 }

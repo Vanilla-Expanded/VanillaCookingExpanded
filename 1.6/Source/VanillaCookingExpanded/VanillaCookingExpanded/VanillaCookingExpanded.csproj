@@ -296,6 +296,8 @@
   <ItemGroup>
     <Compile Include="DefOfs\InternalDefOf.cs" />
     <Compile Include="HarmonyPatches\GenRecipe_MakeRecipeProducts.cs" />
+    <Compile Include="HarmonyPatches\RecipeWorkerCounter_CountProducts.cs" />
+    <Compile Include="StaticCollections\CompMealUpgrade.cs" />
     <Compile Include="HarmonyPatches\H_FoodUtility_BestFoodInInventory.cs" />
     <Compile Include="HarmonyPatches\H_FoodUtility_TryFindBestFoodSourceFor.cs" />
     <Compile Include="HarmonyPatches\H_Thing_Ingested.cs" />
